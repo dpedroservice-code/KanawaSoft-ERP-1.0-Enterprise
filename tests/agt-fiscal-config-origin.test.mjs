@@ -113,3 +113,8 @@ test('AGT HTTP requests refuse redirects to prevent leaving homologation',async(
   await h.agtHttpRequest("https://sifphml.minfin.gov.ao/sigt/fe/v1","obterEstado",{},"Basic mock",async(_url,options)=>{sent=options;return {ok:true,status:200,text:async()=>"{}"};});
   assert.equal(sent.redirect,"error");
 });
+
+test('AGT fiscal configuration does not expose internal exception details', () => {
+  assert.match(source, /Não foi possível concluir a configuração fiscal/);
+  assert.doesNotMatch(source, /return json\(\{error:error instanceof Error\?error\.message/);
+});
