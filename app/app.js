@@ -6510,7 +6510,7 @@ async function init() {
       const useOtpInput = $('loginUseOtp');
       const otpToggleGroup = $('loginOtpToggleGroup');
       function loginMethod() { return 'email'; }
-      function useOneTimeCode() { return true; }
+      function useOneTimeCode() { return !!(useOtpInput && useOtpInput.checked); }
       function updateLoginChannel() {
         if(methodInput){methodInput.value='email';methodInput.disabled=true;const methodGroup=methodInput.closest('.form-group');if(methodGroup)methodGroup.style.display='none';}
         const sms=false,otp=useOneTimeCode();
@@ -6520,7 +6520,7 @@ async function init() {
         if(identifierLabel)identifierLabel.textContent=sms?'📱 Telemóvel (9 dígitos ou formato internacional)':'📧 Gmail / Email';
         if(passwordGroup)passwordGroup.style.display=otp?'none':'block';
         if(passwordInput)passwordInput.required=!otp;
-        if(otpToggleGroup)otpToggleGroup.style.display='none';
+        if(otpToggleGroup)otpToggleGroup.style.display='block';
         if(submit)submit.innerHTML=otp?'<i class="fas fa-paper-plane"></i> Enviar código de acesso':'<i class="fas fa-sign-in-alt"></i> Entrar com Gmail e palavra-passe';
         if(otpHelp)otpHelp.textContent=sms
           ?'Enviámos um código de utilização única por SMS. Verifique se o número está confirmado na sua conta.'
