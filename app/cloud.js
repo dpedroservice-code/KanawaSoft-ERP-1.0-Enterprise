@@ -185,6 +185,40 @@
       return await loadContext(result.data.user);
     },
 
+    async requestPasswordRecoveryOtp(identifier) {
+      if (!client) throw new Error('Biblioteca de ligação à base de dados não carregou. Atualize a página.');
+      const normalizedEmail = String(identifier || '').trim().toLowerCase();
+      if (!normalizedEmail) throw new Error('Introduza o endereço de email da conta.');
+      const result = await client.auth.resetPasswordForEmail(normalizedEmail, {
+        redirectTo: window.location.origin
+      });
+      if (result.error) throw result.error;
+      return true;
+    },
+
+    async verifyPasswordRecoveryOtp(identifier, token, newPassword) {
+      if (!client) throw new Error('Biblioteca de ligação à base de dados não carregou. Atualize a página.');
+      const normalizedEmail = String(identifier || '').trim().toLowerCase();
+      const code = String(token || '').replace(/\s/g, '');
+      const password = String(newPassword || '');
+      if (!normalizedEmail) throw new Error('Introduza o endereço de email da conta.');
+      if (!/^\d{6}$/.test(code)) throw new Error('Introduza o código de recuperação de 6 dígitos.');
+      if (password.length < 8) throw new Error('A nova palavra-passe deve ter pelo menos 8 caracteres.');
+      const verification = await client.auth.verifyOtp({
+        email: normalizedEmail,
+        token: code,
+        type: 'recovery'
+      });
+      if (verification.error) throw verification.error;
+      if (!verification.data || !verification.data.user || !verification.data.session) {
+        throw new Error('O código de recuperação não criou uma sessão válida. Peça um novo código.');
+      }
+      const update = await client.auth.updateUser({ password: password });
+      if (update.error) throw update.error;
+      if (!update.data || !update.data.user) throw new Error('O código foi validado, mas não foi possível actualizar a palavra-passe.');
+      return await loadContext(update.data.user);
+    },
+
     async requestSignupOtp(email, otpType) {
       if (!client) throw new Error('Biblioteca de ligação à base de dados não carregou. Atualize a página.');
       const normalizedEmail = String(email || '').trim().toLowerCase();

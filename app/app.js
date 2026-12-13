@@ -6502,6 +6502,7 @@ async function init() {
     const loginForm = $('loginForm');
     if (loginForm) {
       let otpStep = false;
+      let recoveryStep = false;
       const emailInput = $('loginEmail');
       const methodInput = $('loginMethod');
       const identifierLabel = $('loginIdentifierLabel');
@@ -6509,6 +6510,10 @@ async function init() {
       const passwordGroup = $('loginPasswordGroup');
       const useOtpInput = $('loginUseOtp');
       const otpToggleGroup = $('loginOtpToggleGroup');
+      const forgotPasswordButton = $('forgotPasswordBtn');
+      const recoveryPasswordGroup = $('recoveryPasswordGroup');
+      const recoveryNewPassword = $('recoveryNewPassword');
+      const recoveryConfirmPassword = $('recoveryConfirmPassword');
       function loginMethod() { return 'email'; }
       function useOneTimeCode() { return !!(useOtpInput && useOtpInput.checked); }
       function updateLoginChannel() {
@@ -6521,6 +6526,8 @@ async function init() {
         if(passwordGroup)passwordGroup.style.display=otp?'none':'block';
         if(passwordInput)passwordInput.required=!otp;
         if(otpToggleGroup)otpToggleGroup.style.display='block';
+        if(forgotPasswordButton)forgotPasswordButton.style.display=otp?'none':'block';
+        if(recoveryPasswordGroup)recoveryPasswordGroup.style.display='none';
         if(submit)submit.innerHTML=otp?'<i class="fas fa-paper-plane"></i> Enviar código de acesso':'<i class="fas fa-sign-in-alt"></i> Entrar com Gmail e palavra-passe';
         if(otpHelp)otpHelp.textContent=sms
           ?'Enviámos um código de utilização única por SMS. Verifique se o número está confirmado na sua conta.'
@@ -6552,6 +6559,7 @@ async function init() {
       }
       function resetOtpStep() {
         otpStep = false;
+        recoveryStep = false;
         emailInput.readOnly = false;
         if (methodInput) methodInput.disabled = false;
         if (useOtpInput) useOtpInput.disabled = false;
@@ -6559,6 +6567,9 @@ async function init() {
         codeInput.setCustomValidity('');
         codeInput.required = false;
         codeGroup.style.display = 'none';
+        if(recoveryPasswordGroup)recoveryPasswordGroup.style.display='none';
+        if(recoveryNewPassword)recoveryNewPassword.value='';
+        if(recoveryConfirmPassword)recoveryConfirmPassword.value='';
         otpHelp.style.display = 'none';
         otpActions.style.display = 'none';
         updateLoginChannel();
@@ -6587,6 +6598,48 @@ async function init() {
         codeInput.focus();
         toast('Código de acesso enviado por ' + (method === 'sms' ? 'SMS para ' : 'email para ') + identifier + '.', 'success');
       }
+
+      async function sendPasswordRecoveryCode() {
+        const identifier = emailInput.value.trim();
+        if (!identifier || !emailInput.checkValidity()) {
+          emailInput.reportValidity();
+          return;
+        }
+        await KanawaCloud.requestPasswordRecoveryOtp(identifier);
+        recoveryStep = true;
+        otpStep = true;
+        emailInput.readOnly = true;
+        if (methodInput) methodInput.disabled = true;
+        if (useOtpInput) useOtpInput.disabled = true;
+        if (passwordGroup) passwordGroup.style.display = 'none';
+        if (passwordInput) passwordInput.required = false;
+        if (otpToggleGroup) otpToggleGroup.style.display = 'none';
+        if (forgotPasswordButton) forgotPasswordButton.style.display = 'none';
+        if (recoveryPasswordGroup) recoveryPasswordGroup.style.display = 'block';
+        const codeLabel = codeGroup.querySelector('label');
+        if (codeLabel) codeLabel.textContent = 'Código de recuperação (6 dígitos)';
+        codeGroup.style.display = 'block';
+        codeInput.value = '';
+        codeInput.required = true;
+        otpHelp.textContent = 'Enviámos um código de recuperação para o seu Gmail. Introduza os seis dígitos e defina uma nova palavra-passe. Utilize sempre o código mais recente.';
+        otpHelp.style.display = 'block';
+        otpActions.style.display = 'flex';
+        submit.innerHTML = '<i class="fas fa-key"></i> Confirmar código e alterar palavra-passe';
+        codeInput.focus();
+        toast('Código de recuperação enviado para ' + identifier + '.', 'success');
+      }
+
+      if (forgotPasswordButton) forgotPasswordButton.addEventListener('click', async function () {
+        if (otpStep) return;
+        forgotPasswordButton.disabled = true;
+        try {
+          await sendPasswordRecoveryCode();
+        } catch (error) {
+          showLoginError(error.message || 'Não foi possível enviar o código de recuperação.');
+        } finally {
+          forgotPasswordButton.disabled = false;
+        }
+      });
 
       window.kanawaStartSignupOtp = async function (email, alreadySent, otpType) {
         const normalizedEmail = String(email || '').trim().toLowerCase();
@@ -6624,6 +6677,19 @@ async function init() {
         submit.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> A processar acesso...';
         try {
           showLoadingScreen('A validar o acesso e a ligação à base de dados...');
+          if (recoveryStep) {
+            const newPassword = recoveryNewPassword && recoveryNewPassword.value || '';
+            const confirmPassword = recoveryConfirmPassword && recoveryConfirmPassword.value || '';
+            if (newPassword.length < 8) throw new Error('A nova palavra-passe deve ter pelo menos 8 caracteres.');
+            if (newPassword !== confirmPassword) throw new Error('As duas palavras-passe não coincidem.');
+            const recoveredContext = await KanawaCloud.verifyPasswordRecoveryOtp(emailInput.value, codeInput.value, newPassword);
+            recoveryStep = false;
+            otpStep = false;
+            await kanawaFinishAuthentication(recoveredContext);
+            hideLoadingScreen();
+            toast('Palavra-passe alterada com sucesso. Sessão iniciada.', 'success');
+            return;
+          }
           if (!otpStep) {
             if (!useOneTimeCode()) {
               const identifier=emailInput.value.trim();
@@ -6658,7 +6724,9 @@ async function init() {
           submit.disabled = false;
           submit.removeAttribute('aria-busy');
           if (!otpStep) submit.innerHTML = idleLoginLabel;
-          else if (submit.innerHTML.indexOf('fa-spinner') !== -1) submit.innerHTML = '<i class="fas fa-unlock-alt"></i> Validar código e entrar';
+          else if (submit.innerHTML.indexOf('fa-spinner') !== -1) submit.innerHTML = recoveryStep
+            ? '<i class="fas fa-key"></i> Confirmar código e alterar palavra-passe'
+            : '<i class="fas fa-unlock-alt"></i> Validar código e entrar';
         }
       });
 
@@ -6697,7 +6765,9 @@ async function init() {
         if (resendButton.disabled) return;
         resendButton.disabled = true;
         try {
-          if (localStorage.getItem('kanawa_pending_signup_otp') === 'true') {
+          if (recoveryStep) {
+            await KanawaCloud.requestPasswordRecoveryOtp(emailInput.value);
+          } else if (localStorage.getItem('kanawa_pending_signup_otp') === 'true') {
             await KanawaCloud.requestSignupOtp(emailInput.value,localStorage.getItem('kanawa_pending_signup_otp_type')||'signup');
           } else {
             await KanawaCloud.requestOtp(emailInput.value, loginMethod());
