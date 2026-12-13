@@ -6612,9 +6612,12 @@ async function init() {
         if (methodInput) methodInput.disabled = true;
         if (useOtpInput) useOtpInput.disabled = true;
         if (passwordGroup) passwordGroup.style.display = 'none';
+        if (passwordInput) passwordInput.required = false;
         if (otpToggleGroup) otpToggleGroup.style.display = 'none';
         if (forgotPasswordButton) forgotPasswordButton.style.display = 'none';
         if (recoveryPasswordGroup) recoveryPasswordGroup.style.display = 'block';
+        const codeLabel = codeGroup.querySelector('label');
+        if (codeLabel) codeLabel.textContent = 'Código de recuperação (6 dígitos)';
         codeGroup.style.display = 'block';
         codeInput.value = '';
         codeInput.required = true;
