@@ -6721,7 +6721,9 @@ async function init() {
           submit.disabled = false;
           submit.removeAttribute('aria-busy');
           if (!otpStep) submit.innerHTML = idleLoginLabel;
-          else if (submit.innerHTML.indexOf('fa-spinner') !== -1) submit.innerHTML = '<i class="fas fa-unlock-alt"></i> Validar código e entrar';
+          else if (submit.innerHTML.indexOf('fa-spinner') !== -1) submit.innerHTML = recoveryStep
+            ? '<i class="fas fa-key"></i> Confirmar código e alterar palavra-passe'
+            : '<i class="fas fa-unlock-alt"></i> Validar código e entrar';
         }
       });
 
